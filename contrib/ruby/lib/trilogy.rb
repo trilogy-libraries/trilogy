@@ -72,6 +72,9 @@ class Trilogy
 
   def initialize(options = {})
     options[:port] = options[:port].to_i if options[:port]
+    options[:connect_timeout] = Float(options[:connect_timeout]) if options[:connect_timeout].is_a?(String)
+    options[:read_timeout] = Float(options[:read_timeout]) if options[:read_timeout].is_a?(String)
+    options[:write_timeout] = Float(options[:write_timeout]) if options[:write_timeout].is_a?(String)
     mysql_encoding = options[:encoding] || "utf8mb4"
     @encoding = Trilogy::Encoding.find(mysql_encoding)
     charset = Trilogy::Encoding.charset(mysql_encoding)

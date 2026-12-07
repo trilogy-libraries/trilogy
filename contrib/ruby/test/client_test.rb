@@ -1304,10 +1304,15 @@ class ClientTest < TrilogyTest
       username: DEFAULT_USER,
       password: DEFAULT_PASS,
       ssl: "1",
+      connect_timeout: "5",
+      read_timeout: "1.5",
+      write_timeout: "2.5",
     }
     client = new_tcp_client(**options)
 
     assert client.query("SELECT 1")
+    assert_equal 1.5, client.read_timeout
+    assert_equal 2.5, client.write_timeout
   end
 
   def test_error_classes_exclusively_match_subclasses
