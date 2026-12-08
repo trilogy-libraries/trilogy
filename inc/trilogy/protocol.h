@@ -375,11 +375,16 @@ typedef enum {
 } TRILOGY_PACKET_TYPE_t;
 
 /*
- * source_uuid:transaction_id
- * (UUID string) ":" (bigint string)
- *      36      + 1 +      20        = 57
+ * The longest single GTID, a tagged one (MySQL 8.3+):
+ * source_uuid:tag:transaction_id
+ * (UUID string) ":" (tag) ":" (bigint string)
+ *      36      + 1 + 32  + 1 +      20        = 90
+ *
+ * The session tracker can report longer values (several GTIDs, or the whole
+ * gtid_executed set with session_track_gtids = ALL_GTIDS). Those are not an
+ * error; they are just not kept in trilogy_conn_t.last_gtid.
  */
-#define TRILOGY_MAX_LAST_GTID_LEN 57
+#define TRILOGY_MAX_LAST_GTID_LEN 90
 
 #define TRILOGY_SESSION_TRACK(XX)                                                                                      \
     XX(TRILOGY_SESSION_TRACK_SYSTEM_VARIABLES, 0x00)                                                                   \
