@@ -135,6 +135,69 @@ TEST test_parse_handshake_ignores_reserved_filler()
     PASS();
 }
 
+// Offsets into valid_handshake_packet.
+#define AUTH_DATA_LEN_OFFSET 28
+#define SCRAMBLE_NUL_OFFSET 51
+
+TEST test_parse_handshake_scramble_without_nul()
+{
+    // auth_plugin_data_len = 20: the scramble without its trailing NUL.
+    uint8_t handshake_packet[sizeof(valid_handshake_packet) - 1];
+    memcpy(handshake_packet, valid_handshake_packet, SCRAMBLE_NUL_OFFSET);
+    memcpy(handshake_packet + SCRAMBLE_NUL_OFFSET, valid_handshake_packet + SCRAMBLE_NUL_OFFSET + 1,
+           sizeof(valid_handshake_packet) - SCRAMBLE_NUL_OFFSET - 1);
+    handshake_packet[AUTH_DATA_LEN_OFFSET] = 20;
+
+    trilogy_handshake_t packet;
+    int err = trilogy_parse_handshake_packet(handshake_packet, sizeof(handshake_packet), &packet);
+    ASSERT_OK(err);
+
+    const char expected_scramble[] = "6g(0WE5y#@Wvj2YH?Cq/";
+    ASSERT_MEM_EQ(packet.scramble, expected_scramble, sizeof(expected_scramble));
+
+    const char expected_auth_plugin[] = "mysql_native_password";
+    ASSERT_MEM_EQ(packet.auth_plugin, expected_auth_plugin, sizeof(expected_auth_plugin));
+
+    PASS();
+}
+
+TEST test_parse_handshake_longer_plugin_data()
+{
+    // auth_plugin_data_len = 33: 8 + 24 bytes of plugin data + NUL.
+    const uint8_t extra[] = "EXTRA_BYTES!";
+    uint8_t handshake_packet[sizeof(valid_handshake_packet) + sizeof(extra) - 1];
+    memcpy(handshake_packet, valid_handshake_packet, SCRAMBLE_NUL_OFFSET);
+    memcpy(handshake_packet + SCRAMBLE_NUL_OFFSET, extra, sizeof(extra) - 1);
+    memcpy(handshake_packet + SCRAMBLE_NUL_OFFSET + sizeof(extra) - 1, valid_handshake_packet + SCRAMBLE_NUL_OFFSET,
+           sizeof(valid_handshake_packet) - SCRAMBLE_NUL_OFFSET);
+    handshake_packet[AUTH_DATA_LEN_OFFSET] = 33;
+
+    trilogy_handshake_t packet;
+    int err = trilogy_parse_handshake_packet(handshake_packet, sizeof(handshake_packet), &packet);
+    ASSERT_OK(err);
+
+    const char expected_scramble[] = "6g(0WE5y#@Wvj2YH?Cq/";
+    ASSERT_MEM_EQ(packet.scramble, expected_scramble, sizeof(expected_scramble));
+
+    const char expected_auth_plugin[] = "mysql_native_password";
+    ASSERT_MEM_EQ(packet.auth_plugin, expected_auth_plugin, sizeof(expected_auth_plugin));
+
+    PASS();
+}
+
+TEST test_parse_handshake_plugin_data_too_short()
+{
+    uint8_t handshake_packet[sizeof(valid_handshake_packet)];
+    memcpy(handshake_packet, valid_handshake_packet, sizeof(valid_handshake_packet));
+    handshake_packet[AUTH_DATA_LEN_OFFSET] = 16;
+
+    trilogy_handshake_t packet;
+    int err = trilogy_parse_handshake_packet(handshake_packet, sizeof(handshake_packet), &packet);
+    ASSERT_ERR(TRILOGY_PROTOCOL_VIOLATION, err);
+
+    PASS();
+}
+
 int parse_handshake_test()
 {
     RUN_TEST(test_parse_handshake);
@@ -144,6 +207,9 @@ int parse_handshake_test()
     RUN_TEST(test_parse_handshake_no_secure_connection_flag);
     RUN_TEST(test_parse_handshake_invalid_null_filler);
     RUN_TEST(test_parse_handshake_ignores_reserved_filler);
+    RUN_TEST(test_parse_handshake_scramble_without_nul);
+    RUN_TEST(test_parse_handshake_longer_plugin_data);
+    RUN_TEST(test_parse_handshake_plugin_data_too_short);
 
     return 0;
 }
