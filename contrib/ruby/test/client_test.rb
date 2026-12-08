@@ -1216,7 +1216,8 @@ class ClientTest < TrilogyTest
     executed = client.query("SELECT @@GLOBAL.gtid_executed").rows.first.first.delete("\n")
 
     if executed.bytesize <= 90
-      assert_equal executed, client.last_gtid
+      # The tracked set uses the same ",\n" separators as gtid_executed.
+      assert_equal executed, client.last_gtid&.delete("\n")
     else
       assert_nil client.last_gtid
     end
