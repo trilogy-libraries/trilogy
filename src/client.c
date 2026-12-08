@@ -1016,12 +1016,14 @@ int trilogy_read_row(trilogy_conn_t *conn, trilogy_value_t *values_out)
 int trilogy_drain_results(trilogy_conn_t *conn)
 {
     if (!conn->started_reading_rows) {
-        // we need to skip over the EOF packet that arrives after the column
-        // packets
-        int rc = read_eof(conn);
+        if ((conn->capabilities & TRILOGY_CAPABILITIES_DEPRECATE_EOF) == 0) {
+            // we need to skip over the EOF packet that arrives after the column
+            // packets
+            int rc = read_eof(conn);
 
-        if (rc < 0) {
-            return rc;
+            if (rc < 0) {
+                return rc;
+            }
         }
 
         conn->started_reading_rows = true;
@@ -1035,8 +1037,13 @@ int trilogy_drain_results(trilogy_conn_t *conn)
         }
 
         if (is_eof_packet(conn)) {
-            read_eof_packet(conn);
-            return TRILOGY_OK;
+            return read_eof_packet(conn);
+        }
+
+        // A result set can also end with an ERR packet (e.g. the statement was
+        // killed while rows were being sent). Nothing follows it.
+        if (current_packet_type(conn) == TRILOGY_PACKET_ERR) {
+            return read_err_packet(conn);
         }
     }
 }

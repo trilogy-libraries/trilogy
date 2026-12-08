@@ -469,8 +469,14 @@ int trilogy_read_row(trilogy_conn_t *conn, trilogy_value_t *values_out);
  *        undefined.
  *
  * Return values:
- *   TRILOGY_OK                 - The rest of the result was drained and the
- *                                connection is ready for another command.
+ *   TRILOGY_OK                 - The rest of the result was drained. If
+ *                                `conn->server_status` has
+ *                                TRILOGY_SERVER_STATUS_MORE_RESULTS_EXISTS set, the
+ *                                next result must be read with trilogy_query_recv
+ *                                before another command can be issued.
+ *   TRILOGY_ERR                - The result set ended with an error packet. The
+ *                                error is in `conn->error_code` and
+ *                                `conn->error_message`; no more results follow.
  *   TRILOGY_AGAIN              - The socket wasn't ready for reading. The caller
  *                                should wait for readability using `conn->sock`.
  *                                Then call this function until it returns a

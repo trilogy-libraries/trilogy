@@ -1184,27 +1184,61 @@ static VALUE rb_trilogy_more_results_exist(VALUE self)
     }
 }
 
+static void wait_readable_or_raise(struct trilogy_ctx *ctx, const char *msg)
+{
+    int rc = trilogy_sock_wait_read(ctx->conn.socket);
+    if (rc != TRILOGY_OK) {
+        handle_trilogy_error(ctx, rc, msg);
+    }
+}
+
 static VALUE rb_trilogy_abandon_results(VALUE self)
 {
     struct trilogy_ctx *ctx = get_open_ctx(self);
 
+    rb_trilogy_acquire_buffer(ctx);
+
     long count = 0;
     while (ctx->conn.server_status & TRILOGY_SERVER_STATUS_MORE_RESULTS_EXISTS) {
         count++;
-        int rc = trilogy_drain_results(&ctx->conn);
-        while (rc == TRILOGY_AGAIN) {
-            rc = trilogy_sock_wait_read(ctx->conn.socket);
-            if (rc != TRILOGY_OK) {
-                handle_trilogy_error(ctx, rc, "trilogy_sock_wait_read");
+
+        // The next result can be an OK packet, an ERR packet or a result set,
+        // exactly like the response to the query itself.
+        uint64_t column_count = 0;
+        int rc;
+        while ((rc = trilogy_query_recv(&ctx->conn, &column_count)) == TRILOGY_AGAIN) {
+            wait_readable_or_raise(ctx, "trilogy_query_recv");
+        }
+
+        if (rc == TRILOGY_OK) {
+            continue;
+        }
+
+        if (rc != TRILOGY_HAVE_RESULTS) {
+            handle_trilogy_error(ctx, rc, "trilogy_query_recv");
+        }
+
+        for (uint64_t i = 0; i < column_count; i++) {
+            trilogy_column_t column;
+            while ((rc = trilogy_read_column(&ctx->conn, &column)) == TRILOGY_AGAIN) {
+                wait_readable_or_raise(ctx, "trilogy_read_column");
             }
 
-            rc = trilogy_drain_results(&ctx->conn);
+            if (rc != TRILOGY_OK) {
+                handle_trilogy_error(ctx, rc, "trilogy_read_column");
+            }
+        }
+
+        while ((rc = trilogy_drain_results(&ctx->conn)) == TRILOGY_AGAIN) {
+            wait_readable_or_raise(ctx, "trilogy_drain_results");
         }
 
         if (rc != TRILOGY_OK) {
             handle_trilogy_error(ctx, rc, "trilogy_drain_results");
         }
     }
+
+    rb_trilogy_release_buffer(ctx);
 
     return LONG2NUM(count);
 }

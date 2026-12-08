@@ -245,6 +245,46 @@ class ClientTest < TrilogyTest
     assert_equal [[2]], client.query("SELECT 2").to_a
   end
 
+  def test_trilogy_abandon_results_when_a_later_result_is_an_ok_packet
+    client = new_tcp_client(multi_statement: true, read_timeout: 2)
+
+    assert_equal [[1]], client.query("SELECT 1; DO 1; SELECT 2").to_a
+    assert_equal 2, client.abandon_results!
+    refute client.more_results_exist?
+    assert_equal [[3]], client.query("SELECT 3").to_a
+  end
+
+  def test_trilogy_abandon_results_after_call
+    client = new_tcp_client(read_timeout: 2)
+    client.change_db "test"
+    client.query("DROP PROCEDURE IF EXISTS test_abandon_proc")
+    client.query("CREATE PROCEDURE test_abandon_proc() BEGIN SELECT 1; SELECT 2; END")
+
+    # A CALL always ends with an OK packet for the CALL statement itself.
+    assert_equal [[1]], client.query("CALL test_abandon_proc()").to_a
+    assert_equal 2, client.abandon_results!
+    assert_equal [[3]], client.query("SELECT 3").to_a
+  end
+
+  def test_trilogy_abandon_results_when_a_later_statement_fails
+    client = new_tcp_client(multi_statement: true, read_timeout: 2)
+    client.change_db "test"
+
+    assert_equal [[1]], client.query("SELECT 1; SELECT * FROM trilogy_no_such_table").to_a
+    err = assert_raises(Trilogy::ProtocolError) { client.abandon_results! }
+    assert_equal 1146, err.error_code
+    refute client.more_results_exist?
+    assert_equal [[2]], client.query("SELECT 2").to_a
+  end
+
+  def test_trilogy_abandon_results_before_any_result_set_was_read
+    client = new_tcp_client(multi_statement: true, read_timeout: 2)
+
+    client.query("DO 1; SELECT 1; SELECT 2")
+    assert_equal 2, client.abandon_results!
+    assert_equal [[3]], client.query("SELECT 3").to_a
+  end
+
   def test_trilogy_multiple_results_doesnt_allow_multi_statement_queries
     client = new_tcp_client
     create_test_table(client)
