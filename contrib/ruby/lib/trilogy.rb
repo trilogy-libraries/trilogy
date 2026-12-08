@@ -16,17 +16,25 @@ class Trilogy
     end
   private_constant :IO_TIMEOUT_ERROR
 
-  def query(arg)
+  def query(arg, deadline: nil)
     str = String.try_convert(arg) or raise TypeError, "no implicit conversion of #{arg.class} into String"
     str = str.dup if str.equal?(arg)
     str.freeze
+
+    deadline = nil if deadline == Float::INFINITY
 
     str_encoding = str.encoding
     if @encoding != str_encoding && ::Encoding::BINARY != str_encoding && !(str.ascii_only? && @encoding.ascii_compatible?)
       raise ::Encoding::CompatibilityError, "Trilogy connection uses #{@encoding} but the query was provided in #{str_encoding}"
     end
 
-    _query(str)
+    _query(str, deadline)
+  end
+
+  def ping(deadline: nil)
+    deadline = nil if deadline == Float::INFINITY
+
+    _ping(deadline)
   end
 
   def escape(arg)
@@ -72,6 +80,9 @@ class Trilogy
 
   def initialize(options = {})
     options[:port] = options[:port].to_i if options[:port]
+    options[:connect_timeout] = Float(options[:connect_timeout]) if options[:connect_timeout].is_a?(String)
+    options[:read_timeout] = Float(options[:read_timeout]) if options[:read_timeout].is_a?(String)
+    options[:write_timeout] = Float(options[:write_timeout]) if options[:write_timeout].is_a?(String)
     mysql_encoding = options[:encoding] || "utf8mb4"
     @encoding = Trilogy::Encoding.find(mysql_encoding)
     charset = Trilogy::Encoding.charset(mysql_encoding)
@@ -150,11 +161,11 @@ class Trilogy
     @connected_host ||= query_with_flags("select @@hostname", query_flags | QUERY_FLAGS_FLATTEN_ROWS).rows.first
   end
 
-  def query_with_flags(sql, flags)
+  def query_with_flags(sql, flags, deadline: nil)
     old_flags = query_flags
     self.query_flags = flags
 
-    query(sql)
+    query(sql, deadline: deadline)
   ensure
     self.query_flags = old_flags
   end
