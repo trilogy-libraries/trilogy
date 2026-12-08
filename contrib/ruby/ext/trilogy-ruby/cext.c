@@ -316,10 +316,11 @@ static int trilogy_error_recoverable_p(int rc)
     // TRILOGY_OPENSSL_ERR and TRILOGY_SYSERR (which can result from an SSL error) must shut down the socket, as further
     // SSL calls would be invalid.
     // TRILOGY_ERR, which represents an error message sent to us from the server, is recoverable.
-    // TRILOGY_MAX_PACKET_EXCEEDED is also recoverable as we do not send data when it occurs.
+    // TRILOGY_MAX_PACKET_EXCEEDED and TRILOGY_COMMANDS_OUT_OF_SYNC are also recoverable as we do not send data when
+    // they occur.
     // For other exceptions we will also close the socket to prevent further use, as the connection is probably in an
     // invalid state.
-    return rc == TRILOGY_ERR || rc == TRILOGY_MAX_PACKET_EXCEEDED;
+    return rc == TRILOGY_ERR || rc == TRILOGY_MAX_PACKET_EXCEEDED || rc == TRILOGY_COMMANDS_OUT_OF_SYNC;
 }
 
 NORETURN(static void handle_trilogy_error(struct trilogy_ctx *, int, const char *, ...));
@@ -394,6 +395,14 @@ static void handle_trilogy_error(struct trilogy_ctx *ctx, int rc, const char *ms
     case TRILOGY_UNSUPPORTED: {
         rbmsg = rb_sprintf("%" PRIsVALUE ": TRILOGY_UNSUPPORTED", rbmsg);
         exc = rb_exc_new_str(Trilogy_BaseConnectionError, rbmsg);
+        break;
+    }
+
+    case TRILOGY_COMMANDS_OUT_OF_SYNC: {
+        rbmsg = rb_sprintf("%" PRIsVALUE ": TRILOGY_COMMANDS_OUT_OF_SYNC: results of the previous query are still "
+                           "pending; read them with next_result or discard them with abandon_results!",
+                           rbmsg);
+        exc = rb_exc_new_str(Trilogy_QueryError, rbmsg);
         break;
     }
 
@@ -1169,6 +1178,9 @@ static VALUE rb_trilogy_next_result(VALUE self)
     if (!(ctx->conn.server_status & TRILOGY_SERVER_STATUS_MORE_RESULTS_EXISTS)) {
         return Qnil;
     }
+
+    // Raising an error releases the buffer even if results are still pending.
+    rb_trilogy_acquire_buffer(ctx);
 
     return execute_read_query_response(ctx);
 }
