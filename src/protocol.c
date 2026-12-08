@@ -271,15 +271,20 @@ int trilogy_parse_handshake_packet(const uint8_t *buff, size_t len, trilogy_hand
     CHECKED(trilogy_reader_get_buffer(&reader, 10, NULL));
 
     if (out_packet->capabilities & TRILOGY_CAPABILITIES_SECURE_CONNECTION && auth_data_len > 8) {
-        uint8_t remaining_auth_data_len = auth_data_len - 8;
+        // auth-plugin-data-part-2 is auth_data_len - 8 bytes. The server sends at
+        // least 20 bytes of plugin data, usually 21 (a 20-byte scramble and a NUL),
+        // but a default plugin may supply more or omit the NUL. The auth plugins
+        // we support use the first 20 bytes.
+        size_t remaining_auth_data_len = (size_t)auth_data_len - 8;
+        size_t scramble_part_2_len = SCRAMBLE_LEN - 8;
 
-        // The auth plugins we support all provide exactly 21 bytes of
-        // auth_data. Reject any other values for auth_data_len.
-        if (SCRAMBLE_LEN + 1 != auth_data_len) {
+        if (remaining_auth_data_len < scramble_part_2_len) {
             return TRILOGY_PROTOCOL_VIOLATION;
         }
 
-        CHECKED(trilogy_reader_copy_buffer(&reader, remaining_auth_data_len, out_packet->scramble + 8));
+        CHECKED(trilogy_reader_copy_buffer(&reader, scramble_part_2_len, out_packet->scramble + 8));
+        out_packet->scramble[SCRAMBLE_LEN] = '\0';
+        CHECKED(trilogy_reader_get_buffer(&reader, remaining_auth_data_len - scramble_part_2_len, NULL));
     } else {
         // only support 4.1 protocol or newer with secure connection
         return TRILOGY_PROTOCOL_VIOLATION;
