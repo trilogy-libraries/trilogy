@@ -59,8 +59,8 @@ size_t trilogy_packet_parser_execute(trilogy_packet_parser_t *parser, const uint
 
             int was_fragment = parser->fragment;
 
+            parser->continuation = parser->fragment;
             parser->fragment = (parser->bytes_remaining == TRILOGY_MAX_PACKET_LEN);
-            parser->continuation = was_fragment;
 
             parser->state = S_SEQ;
             i++;
