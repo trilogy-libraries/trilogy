@@ -152,12 +152,89 @@ TEST test_parse_multi_packet_buffer()
     PASS();
 }
 
+// An unsolicited ERR packet (sequence id 0) sent by the server when it closes
+// the connection, e.g. ER_CLIENT_INTERACTION_TIMEOUT.
+const uint8_t out_of_band_err_packet[] = {0x09, 0x00, 0x00, 0x00, 0xff, 0x0b, 0x10,
+                                          0x23, 0x48, 0x59, 0x30, 0x30, 0x30};
+
+// A non-ERR packet with sequence id 0 arriving where sequence id 5 is expected.
+const uint8_t stray_seq_zero_packet[] = {0x01, 0x00, 0x00, 0x00, 0x01};
+
+TEST test_parse_wrong_sequence_id()
+{
+    trilogy_packet_parser_t parser;
+    trilogy_packet_parser_init(&parser, &packet_parser_callbacks);
+    parser.sequence_number = 5;
+
+    const uint8_t packet[] = {0x01, 0x00, 0x00, 0x03, 0x01};
+    int err;
+    trilogy_packet_parser_execute(&parser, packet, sizeof(packet), &err);
+    ASSERT_ERR(TRILOGY_INVALID_SEQUENCE_ID, err);
+
+    PASS();
+}
+
+TEST test_parse_out_of_band_err_packet()
+{
+    trilogy_packet_parser_t parser;
+    trilogy_packet_parser_init(&parser, &packet_parser_callbacks);
+    parser.sequence_number = 5;
+
+    reset_last_packet();
+
+    int err;
+    size_t num_parsed =
+        trilogy_packet_parser_execute(&parser, out_of_band_err_packet, sizeof(out_of_band_err_packet), &err);
+
+    ASSERT_EQ(1, err);
+    ASSERT_EQ(sizeof(out_of_band_err_packet), num_parsed);
+    ASSERT_EQ(sizeof(out_of_band_err_packet) - 4, last_packet_len);
+    ASSERT_MEM_EQ(out_of_band_err_packet + 4, last_packet, last_packet_len);
+
+    PASS();
+}
+
+TEST test_parse_stray_seq_zero_packet()
+{
+    trilogy_packet_parser_t parser;
+    trilogy_packet_parser_init(&parser, &packet_parser_callbacks);
+    parser.sequence_number = 5;
+
+    reset_last_packet();
+
+    int err;
+    trilogy_packet_parser_execute(&parser, stray_seq_zero_packet, sizeof(stray_seq_zero_packet), &err);
+
+    ASSERT_ERR(TRILOGY_INVALID_SEQUENCE_ID, err);
+    ASSERT_EQ(0, packets_received);
+
+    PASS();
+}
+
+TEST test_parse_stray_seq_zero_empty_packet()
+{
+    trilogy_packet_parser_t parser;
+    trilogy_packet_parser_init(&parser, &packet_parser_callbacks);
+    parser.sequence_number = 5;
+
+    int err;
+    trilogy_packet_parser_execute(&parser, empty_packet, sizeof(empty_packet), &err);
+
+    ASSERT_ERR(TRILOGY_INVALID_SEQUENCE_ID, err);
+
+    PASS();
+}
+
 int packet_parser_test()
 {
     RUN_TEST(test_parse_packet);
     RUN_TEST(test_parse_partial_packet);
     RUN_TEST(test_parse_empty_packet);
     RUN_TEST(test_parse_multi_packet_buffer);
+    RUN_TEST(test_parse_wrong_sequence_id);
+    RUN_TEST(test_parse_out_of_band_err_packet);
+    RUN_TEST(test_parse_stray_seq_zero_packet);
+    RUN_TEST(test_parse_stray_seq_zero_empty_packet);
 
     return 0;
 }
