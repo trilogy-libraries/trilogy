@@ -16,6 +16,8 @@ void trilogy_packet_parser_init(trilogy_packet_parser_t *parser, const trilogy_p
     parser->state = S_LEN_0;
     parser->fragment = 0;
     parser->deferred_end_callback = 0;
+    parser->continuation = 0;
+    parser->out_of_band = 0;
     parser->sequence_number = 0;
 }
 
@@ -58,6 +60,7 @@ size_t trilogy_packet_parser_execute(trilogy_packet_parser_t *parser, const uint
             int was_fragment = parser->fragment;
 
             parser->fragment = (parser->bytes_remaining == TRILOGY_MAX_PACKET_LEN);
+            parser->continuation = was_fragment;
 
             parser->state = S_SEQ;
             i++;
@@ -74,9 +77,19 @@ size_t trilogy_packet_parser_execute(trilogy_packet_parser_t *parser, const uint
             break;
         }
         case S_SEQ: {
-            if (cur_byte != parser->sequence_number && cur_byte > 0) {
-                *error = TRILOGY_INVALID_SEQUENCE_ID;
-                return i;
+            if (cur_byte != parser->sequence_number) {
+                // When the server closes the connection on its own (for example
+                // ER_CLIENT_INTERACTION_TIMEOUT), it sends an unsolicited ERR packet
+                // with sequence id 0. Accept an out-of-order 0 only at the start of
+                // a logical packet, and only if that packet turns out to be an ERR
+                // packet; anything else is a genuine sequence error.
+                if (cur_byte != 0 || parser->continuation || parser->bytes_remaining == 0) {
+                    *error = TRILOGY_INVALID_SEQUENCE_ID;
+                    return i;
+                }
+
+                parser->out_of_band = 1;
+                parser->sequence_number = cur_byte;
             }
 
             parser->sequence_number++;
@@ -93,6 +106,15 @@ size_t trilogy_packet_parser_execute(trilogy_packet_parser_t *parser, const uint
         case S_PAYLOAD: {
             const uint8_t *ptr = buff + i;
             size_t chunk_length = len - i;
+
+            if (parser->out_of_band) {
+                parser->out_of_band = 0;
+
+                if (*ptr != 0xff) {
+                    *error = TRILOGY_INVALID_SEQUENCE_ID;
+                    return i;
+                }
+            }
 
             if (chunk_length > parser->bytes_remaining) {
                 chunk_length = parser->bytes_remaining;
