@@ -93,9 +93,6 @@ int trilogy_parse_ok_packet(const uint8_t *buff, size_t len, uint32_t capabiliti
                     CHECKED(trilogy_reader_get_uint8(&gtid_reader, NULL));
                     CHECKED(trilogy_reader_get_lenenc_buffer(&gtid_reader, &out_packet->last_gtid_len,
                                                              (const void **)&out_packet->last_gtid));
-                    if (out_packet->last_gtid_len > TRILOGY_MAX_LAST_GTID_LEN) {
-                        return TRILOGY_PROTOCOL_VIOLATION;
-                    }
                     break;
                 }
                 default:

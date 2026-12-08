@@ -1165,12 +1165,62 @@ class ClientTest < TrilogyTest
     result = client.query "INSERT INTO trilogy_test (varchar_test) VALUES ('a')"
     last_gtid = client.last_gtid
 
-    result = client.query "SHOW GLOBAL VARIABLES LIKE 'gtid_executed'"
-    gtid_set = result.rows.first[1]
-    gtid, set = gtid_set.split(":")
-    last = set.split("-").last
+    # gtid_executed can also hold other servers' GTIDs and tagged GTIDs, e.g.
+    # "uuid:1-10:some_tag:1-2,\nother-uuid:1-5"; we want this server's untagged ones.
+    uuid = client.query("SELECT @@server_uuid").rows.first.first
+    gtid_set = client.query("SELECT @@GLOBAL.gtid_executed").rows.first.first.delete("\n")
+    own = gtid_set.split(",").find { |set| set.start_with?("#{uuid}:") }
+    last = own.split(":")[1].split("-").last
 
-    assert_equal "#{gtid}:#{last}", last_gtid
+    assert_equal "#{uuid}:#{last}", last_gtid
+  end
+
+  def enable_gtid_tracking(client, mode)
+    if client.query("SELECT @@GLOBAL.log_bin").first == [0] || client.query("SELECT @@GLOBAL.gtid_mode").first != ["ON"]
+      skip("needs log_bin and gtid_mode = ON")
+    end
+
+    client.query "SET SESSION session_track_gtids = #{mode}"
+    create_test_table(client)
+  end
+
+  def test_last_gtid_with_tagged_gtid
+    client = new_tcp_client
+    major, minor = client.server_version.split(".").map(&:to_i)
+    return skip("tagged GTIDs need MySQL 8.3+") if is_mariadb? || major < 8 || (major == 8 && minor < 3)
+
+    enable_gtid_tracking(client, "OWN_GTID")
+    uuid = client.query("SELECT @@server_uuid").rows.first.first
+
+    tag = "a_32_character_long_tag_value_x"
+    client.query "SET gtid_next = 'AUTOMATIC:#{tag}'"
+    client.query "INSERT INTO trilogy_test (varchar_test) VALUES ('tagged')"
+    client.query "SET gtid_next = 'AUTOMATIC'"
+
+    assert_match(/\A#{uuid}:#{tag}:\d+\z/, client.last_gtid)
+  end
+
+  def test_last_gtid_with_all_gtids
+    client = new_tcp_client
+    return skip("session_track_gtids is MySQL-only") if is_mariadb?
+
+    enable_gtid_tracking(client, "ALL_GTIDS")
+
+    # Make gtid_executed longer than a single GTID by adding a foreign source.
+    client.query "SET gtid_next = '4a5b6c7d-71ca-11e1-9e33-c80aa9429562:42'"
+    client.query "BEGIN"
+    client.query "COMMIT"
+    client.query "SET gtid_next = 'AUTOMATIC'"
+
+    client.query "INSERT INTO trilogy_test (varchar_test) VALUES ('all')"
+    executed = client.query("SELECT @@GLOBAL.gtid_executed").rows.first.first.delete("\n")
+
+    if executed.bytesize <= 90
+      # The tracked set uses the same ",\n" separators as gtid_executed.
+      assert_equal executed, client.last_gtid&.delete("\n")
+    else
+      assert_nil client.last_gtid
+    end
   end
 
   def test_connection_refused

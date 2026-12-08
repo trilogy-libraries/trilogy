@@ -238,9 +238,15 @@ static int read_ok_packet(trilogy_conn_t *conn)
     conn->affected_rows = ok_packet.affected_rows;
     conn->last_insert_id = ok_packet.last_insert_id;
 
-    if (ok_packet.last_gtid_len > 0 && ok_packet.last_gtid_len < TRILOGY_MAX_LAST_GTID_LEN) {
-        memcpy(conn->last_gtid, ok_packet.last_gtid, ok_packet.last_gtid_len);
-        conn->last_gtid_len = ok_packet.last_gtid_len;
+    if (ok_packet.last_gtid_len > 0) {
+        if (ok_packet.last_gtid_len <= TRILOGY_MAX_LAST_GTID_LEN) {
+            memcpy(conn->last_gtid, ok_packet.last_gtid, ok_packet.last_gtid_len);
+            conn->last_gtid_len = ok_packet.last_gtid_len;
+        } else {
+            // Too long to keep (e.g. ALL_GTIDS). Forget the previous value rather
+            // than keep reporting a GTID that is no longer the last one.
+            conn->last_gtid_len = 0;
+        }
     }
 
     return TRILOGY_OK;
