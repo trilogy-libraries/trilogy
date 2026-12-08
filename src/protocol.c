@@ -275,7 +275,7 @@ int trilogy_parse_handshake_packet(const uint8_t *buff, size_t len, trilogy_hand
         // least 20 bytes of plugin data, usually 21 (a 20-byte scramble and a NUL),
         // but a default plugin may supply more or omit the NUL. The auth plugins
         // we support use the first 20 bytes.
-        size_t remaining_auth_data_len = auth_data_len - 8;
+        size_t remaining_auth_data_len = (size_t)auth_data_len - 8;
         size_t scramble_part_2_len = SCRAMBLE_LEN - 8;
 
         if (remaining_auth_data_len < scramble_part_2_len) {
