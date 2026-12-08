@@ -873,8 +873,12 @@ int trilogy_set_option_recv(trilogy_conn_t *conn)
 
     switch (current_packet_type(conn)) {
     case TRILOGY_PACKET_OK:
-    case TRILOGY_PACKET_EOF: // COM_SET_OPTION returns an EOF packet, but it should be treated as an OK packet.
         return read_ok_packet(conn);
+
+    case TRILOGY_PACKET_EOF:
+        // The server answers COM_SET_OPTION with an EOF: an OK packet with a 0xFE
+        // header under CLIENT_DEPRECATE_EOF, a legacy EOF packet otherwise.
+        return read_eof_packet(conn);
 
     case TRILOGY_PACKET_ERR:
         return read_err_packet(conn);
