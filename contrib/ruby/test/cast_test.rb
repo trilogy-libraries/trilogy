@@ -271,6 +271,34 @@ class CastTest < TrilogyTest
     assert_kind_of Time, results[0][0]
   end
 
+  def test_time_values_outside_a_single_day
+    midnight = Time.utc(2000, 1, 1)
+
+    results = @client.query(<<-SQL).to_a.first
+      SELECT CAST('25:00:00' AS TIME), CAST('100:00:00' AS TIME), CAST('838:59:59' AS TIME),
+             CAST('-01:30:00' AS TIME), CAST('-838:59:59' AS TIME), CAST('-00:00:01.5' AS TIME(6))
+    SQL
+
+    assert_equal [
+      midnight + 25 * 3600,
+      midnight + 100 * 3600,
+      midnight + (838 * 3600 + 59 * 60 + 59),
+      midnight - 90 * 60,
+      midnight - (838 * 3600 + 59 * 60 + 59),
+      midnight - Rational(3, 2),
+    ], results
+    results.each { |time| assert_predicate time, :utc? }
+  end
+
+  def test_time_values_outside_a_single_day_local
+    @client.query_flags |= Trilogy::QUERY_FLAGS_LOCAL_TIMEZONE
+    midnight = Time.local(2000, 1, 1)
+
+    results = @client.query("SELECT CAST('25:00:00' AS TIME), CAST('-01:30:00' AS TIME)").to_a.first
+
+    assert_equal [midnight + 25 * 3600, midnight - 90 * 60], results
+  end
+
   def test_timestamp_cast_defaults_to_utc
     @client.query(<<-SQL)
       INSERT INTO trilogy_test (null_test)
