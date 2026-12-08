@@ -352,12 +352,31 @@ rb_trilogy_cast_value(const trilogy_value_t *value, const struct column_info *co
             const char *p = (const char *)value->data;
             size_t len = value->data_len;
 
-            // Expected: "HH:MM:SS" (8) or "HH:MM:SS.F" through "HH:MM:SS.FFFFFF" (10-15)
-            if (len < 8)
+            // MySQL TIME values range from "-838:59:59.000000" to "838:59:59.000000":
+            // an optional sign, 2 or 3 hour digits, then ":MM:SS[.F through .FFFFFF]".
+            bool negative = len > 0 && p[0] == '-';
+            if (negative) {
+                p++;
+                len--;
+            }
+
+            size_t hour_digits = (len > 2 && p[2] == ':') ? 2 : 3;
+            if (len < hour_digits + 6)
                 return Qnil;
 
             int hour = parse_2digits(p);
-            if (hour < 0 || p[2] != ':')
+            if (hour < 0)
+                return Qnil;
+            if (hour_digits == 3) {
+                int last = byte_to_digit(p[2]);
+                if (last < 0 || p[3] != ':')
+                    return Qnil;
+                hour = hour * 10 + last;
+            }
+            p += hour_digits - 2;
+            len -= hour_digits - 2;
+
+            if (p[2] != ':')
                 return Qnil;
 
             int min = parse_2digits(p + 3);
@@ -378,8 +397,18 @@ rb_trilogy_cast_value(const trilogy_value_t *value, const struct column_info *co
                     return Qnil;
             }
 
-            return trilogy_make_time(2000, 1, 1, hour, min, sec, usec,
-                                    options->database_local_time);
+            if (!negative && hour < 24) {
+                return trilogy_make_time(2000, 1, 1, hour, min, sec, usec, options->database_local_time);
+            }
+
+            // Outside a single day: keep the same meaning (2000-01-01 00:00:00
+            // plus the duration) and let Time do the calendar arithmetic.
+            long long total_usec = ((long long)hour * 3600 + min * 60 + sec) * 1000000LL + usec;
+            if (negative)
+                total_usec = -total_usec;
+
+            VALUE midnight = trilogy_make_time(2000, 1, 1, 0, 0, 0, 0, options->database_local_time);
+            return rb_funcall(midnight, '+', 1, rb_rational_new(LL2NUM(total_usec), INT2FIX(1000000)));
         }
         default:
             break;
