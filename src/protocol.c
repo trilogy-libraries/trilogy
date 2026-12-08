@@ -848,7 +848,7 @@ int trilogy_build_stmt_execute_packet(trilogy_builder_t *builder, uint32_t stmt_
 
                 if (val.as.time.micro_seconds) {
                     field_len = 12;
-                } else if (val.as.time.hour || val.as.time.minute || val.as.time.second) {
+                } else if (val.as.time.days || val.as.time.hour || val.as.time.minute || val.as.time.second) {
                     field_len = 8;
                 } else {
                     field_len = 0;
