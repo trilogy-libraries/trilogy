@@ -76,6 +76,19 @@ static int begin_command_phase(trilogy_builder_t *builder, trilogy_conn_t *conn,
     return 0;
 }
 
+// A new command may only be sent once the previous response has been read in
+// full. With SERVER_MORE_RESULTS_EXISTS set the server is still sending results
+// of the previous statement; reading them as the response to a new command
+// would attribute them to the wrong command.
+static int check_ready_for_command(trilogy_conn_t *conn)
+{
+    if (conn->server_status & TRILOGY_SERVER_STATUS_MORE_RESULTS_EXISTS) {
+        return TRILOGY_COMMANDS_OUT_OF_SYNC;
+    }
+
+    return TRILOGY_OK;
+}
+
 static int read_packet(trilogy_conn_t *conn)
 {
     if (conn->recv_buff_pos == conn->recv_buff_len) {
@@ -829,6 +842,11 @@ int trilogy_auth_recv(trilogy_conn_t *conn, trilogy_handshake_t *handshake)
 
 int trilogy_change_db_send(trilogy_conn_t *conn, const char *name, size_t name_len)
 {
+    int ready = check_ready_for_command(conn);
+    if (ready < 0) {
+        return ready;
+    }
+
     trilogy_builder_t builder;
     int err = begin_command_phase(&builder, conn, 0);
     if (err < 0) {
@@ -848,6 +866,11 @@ int trilogy_change_db_recv(trilogy_conn_t *conn) { return read_generic_response(
 
 int trilogy_set_option_send(trilogy_conn_t *conn, const uint16_t option)
 {
+    int ready = check_ready_for_command(conn);
+    if (ready < 0) {
+        return ready;
+    }
+
     trilogy_builder_t builder;
     int err = begin_command_phase(&builder, conn, 0);
     if (err < 0) {
@@ -886,6 +909,11 @@ int trilogy_set_option_recv(trilogy_conn_t *conn)
 
 int trilogy_ping_send(trilogy_conn_t *conn)
 {
+    int ready = check_ready_for_command(conn);
+    if (ready < 0) {
+        return ready;
+    }
+
     trilogy_builder_t builder;
     int err = begin_command_phase(&builder, conn, 0);
     if (err < 0) {
@@ -905,6 +933,11 @@ int trilogy_ping_recv(trilogy_conn_t *conn) { return read_generic_response(conn)
 
 int trilogy_query_send(trilogy_conn_t *conn, const char *query, size_t query_len)
 {
+    int ready = check_ready_for_command(conn);
+    if (ready < 0) {
+        return ready;
+    }
+
     int err = 0;
 
     trilogy_builder_t builder;
@@ -1157,6 +1190,11 @@ int trilogy_discard(trilogy_conn_t *conn)
 
 int trilogy_stmt_prepare_send(trilogy_conn_t *conn, const char *stmt, size_t stmt_len)
 {
+    int ready = check_ready_for_command(conn);
+    if (ready < 0) {
+        return ready;
+    }
+
     trilogy_builder_t builder;
     int err = begin_command_phase(&builder, conn, 0);
     if (err < 0) {
@@ -1202,6 +1240,11 @@ int trilogy_stmt_prepare_recv(trilogy_conn_t *conn, trilogy_stmt_t *stmt_out)
 
 int trilogy_stmt_execute_send(trilogy_conn_t *conn, trilogy_stmt_t *stmt, uint8_t flags, trilogy_binary_value_t *binds)
 {
+    int ready = check_ready_for_command(conn);
+    if (ready < 0) {
+        return ready;
+    }
+
     trilogy_builder_t builder;
     int err = begin_command_phase(&builder, conn, 0);
     if (err < 0) {
@@ -1253,6 +1296,11 @@ int trilogy_stmt_execute_recv(trilogy_conn_t *conn, uint64_t *column_count_out)
 int trilogy_stmt_bind_data_send(trilogy_conn_t *conn, trilogy_stmt_t *stmt, uint16_t param_num, uint8_t *data,
                                 size_t data_len)
 {
+    int ready = check_ready_for_command(conn);
+    if (ready < 0) {
+        return ready;
+    }
+
     trilogy_builder_t builder;
     int err = begin_command_phase(&builder, conn, 0);
     if (err < 0) {
@@ -1293,6 +1341,11 @@ int trilogy_stmt_read_row(trilogy_conn_t *conn, trilogy_stmt_t *stmt, trilogy_co
 
 int trilogy_stmt_reset_send(trilogy_conn_t *conn, trilogy_stmt_t *stmt)
 {
+    int ready = check_ready_for_command(conn);
+    if (ready < 0) {
+        return ready;
+    }
+
     trilogy_builder_t builder;
     int err = begin_command_phase(&builder, conn, 0);
     if (err < 0) {
@@ -1311,6 +1364,11 @@ int trilogy_stmt_reset_recv(trilogy_conn_t *conn) { return read_generic_response
 
 int trilogy_stmt_close_send(trilogy_conn_t *conn, trilogy_stmt_t *stmt)
 {
+    int ready = check_ready_for_command(conn);
+    if (ready < 0) {
+        return ready;
+    }
+
     trilogy_builder_t builder;
     int err = begin_command_phase(&builder, conn, 0);
     if (err < 0) {
