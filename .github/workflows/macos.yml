@@ -84,10 +84,12 @@ jobs:
             ruby: "3.0"
           - mysql: "9.7"
             ruby: "4.0"
-          - mysql: "8.0"
-            ruby: "4.0"
+          - mysql: "9.7"
+            ruby: "4.1"
           - mysql: "8.4"
-            ruby: "4.0"
+            ruby: "4.1"
+          - mysql: "8.0"
+            ruby: "4.1"
     env:
       BUNDLE_GEMFILE: ${{ github.workspace }}/contrib/ruby/Gemfile
       BUNDLE_WITHOUT: benchmark
@@ -130,7 +132,7 @@ jobs:
       fail-fast: false
       matrix:
         mariadb: ["10.6", "11.8"]
-        ruby: ["4.0"]
+        ruby: ["4.1"]
     env:
       BUNDLE_GEMFILE: ${{ github.workspace }}/contrib/ruby/Gemfile
       BUNDLE_WITHOUT: benchmark
