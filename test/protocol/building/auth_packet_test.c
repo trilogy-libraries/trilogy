@@ -251,6 +251,30 @@ TEST test_build_auth_packet_sha2_with_pass_and_database()
     PASS();
 }
 
+TEST test_build_auth_switch_response_clear_password()
+{
+    trilogy_builder_t builder;
+    trilogy_buffer_t buff;
+
+    int err = trilogy_buffer_init(&buff, 1);
+    ASSERT_OK(err);
+
+    err = trilogy_builder_init(&builder, &buff, 3);
+    ASSERT_OK(err);
+
+    err = trilogy_build_auth_switch_response_packet(&builder, pass, strlen(pass), "mysql_clear_password", NULL, true);
+    ASSERT_OK(err);
+
+    // The password followed by a NUL, as libmysqlclient sends it.
+    static const uint8_t expected[] = {0x08, 0x00, 0x00, 0x03, 't', 'e', 's', 't', 'i', 'n', 'g', 0x00};
+
+    ASSERT_EQ(sizeof(expected), buff.len);
+    ASSERT_MEM_EQ(expected, buff.buff, sizeof(expected));
+
+    trilogy_buffer_free(&buff);
+    PASS();
+}
+
 int build_auth_packet_test()
 {
     RUN_TEST(test_build_auth_packet_native);
@@ -260,6 +284,7 @@ int build_auth_packet_test()
     RUN_TEST(test_build_auth_packet_native_with_database);
     RUN_TEST(test_build_auth_packet_sha2_with_database);
     RUN_TEST(test_build_auth_packet_native_with_pass_and_database);
-    RUN_TEST(test_build_auth_packet_sha2_with_pass_and_database);
+    RUN_TEST(test_build_auth_packet_sha2_with_pass_and_database);    RUN_TEST(test_build_auth_switch_response_clear_password);
+
     return 0;
 }

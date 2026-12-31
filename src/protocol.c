@@ -615,24 +615,27 @@ int trilogy_build_auth_switch_response_packet(trilogy_builder_t *builder, const 
     unsigned int auth_response_len = 0;
     uint8_t auth_response[EVP_MAX_MD_SIZE];
 
-    if (pass_len > 0) {
-        if (!strcmp("mysql_clear_password", auth_plugin)) {
-            if (enable_cleartext_plugin) {
-                CHECKED(trilogy_builder_write_buffer(builder, pass, pass_len));
-            } else {
-                return TRILOGY_AUTH_PLUGIN_ERROR;
-            }
-        } else {
-            if (!strcmp("caching_sha2_password", auth_plugin)) {
-                trilogy_pack_scramble_sha2_hash(scramble, pass, pass_len, auth_response, &auth_response_len);
-            } else if (!strcmp("mysql_native_password", auth_plugin)) {
-                trilogy_pack_scramble_native_hash(scramble, pass, pass_len, auth_response, &auth_response_len);
-            } else {
+    if (!strcmp("mysql_clear_password", auth_plugin)) {
+        if (pass_len > 0) {
+            if (!enable_cleartext_plugin) {
                 return TRILOGY_AUTH_PLUGIN_ERROR;
             }
 
-            CHECKED(trilogy_builder_write_buffer(builder, auth_response, auth_response_len));
+            // Like libmysqlclient's clear_password_auth_client: the password as a
+            // NUL-terminated string.
+            CHECKED(trilogy_builder_write_buffer(builder, pass, pass_len));
+            CHECKED(trilogy_builder_write_uint8(builder, 0));
         }
+    } else if (pass_len > 0) {
+        if (!strcmp("caching_sha2_password", auth_plugin)) {
+            trilogy_pack_scramble_sha2_hash(scramble, pass, pass_len, auth_response, &auth_response_len);
+        } else if (!strcmp("mysql_native_password", auth_plugin)) {
+            trilogy_pack_scramble_native_hash(scramble, pass, pass_len, auth_response, &auth_response_len);
+        } else {
+            return TRILOGY_AUTH_PLUGIN_ERROR;
+        }
+
+        CHECKED(trilogy_builder_write_buffer(builder, auth_response, auth_response_len));
     }
 
     trilogy_builder_finalize(builder);
