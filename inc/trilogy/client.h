@@ -282,6 +282,9 @@ int trilogy_auth_switch_send(trilogy_conn_t *conn, const trilogy_handshake_t *ha
  *                    for writeability using `conn->sock`. Then call
  *                    trilogy_flush_writes.
  *   TRILOGY_SYSERR - A system error occurred, check errno.
+ *   TRILOGY_COMMANDS_OUT_OF_SYNC - The previous command's results have not all been
+ *                                  read (SERVER_MORE_RESULTS_EXISTS is set). Nothing
+ *                                  was sent.
  */
 int trilogy_change_db_send(trilogy_conn_t *conn, const char *name, size_t name_len);
 
@@ -326,6 +329,9 @@ int trilogy_change_db_recv(trilogy_conn_t *conn);
  *                    for writeability using `conn->sock`. Then call
  *                    trilogy_flush_writes.
  *   TRILOGY_SYSERR - A system error occurred, check errno.
+ *   TRILOGY_COMMANDS_OUT_OF_SYNC - The previous command's results have not all been
+ *                                  read (SERVER_MORE_RESULTS_EXISTS is set). Nothing
+ *                                  was sent.
  */
 int trilogy_set_option_send(trilogy_conn_t *conn, const uint16_t option);
 
@@ -369,6 +375,9 @@ int trilogy_set_option_recv(trilogy_conn_t *conn);
  *                    wait for writeability using `conn->sock`. Then call
  *                    trilogy_flush_writes.
  *   TRILOGY_SYSERR - A system error occurred, check errno.
+ *   TRILOGY_COMMANDS_OUT_OF_SYNC - The previous command's results have not all been
+ *                                  read (SERVER_MORE_RESULTS_EXISTS is set). Nothing
+ *                                  was sent.
  */
 int trilogy_query_send(trilogy_conn_t *conn, const char *query, size_t query_len);
 
@@ -496,6 +505,9 @@ int trilogy_drain_results(trilogy_conn_t *conn);
  *                    for writeability using `conn->sock`. Then call
  *                    trilogy_flush_writes.
  *   TRILOGY_SYSERR - A system error occurred, check errno.
+ *   TRILOGY_COMMANDS_OUT_OF_SYNC - The previous command's results have not all been
+ *                                  read (SERVER_MORE_RESULTS_EXISTS is set). Nothing
+ *                                  was sent.
  */
 int trilogy_ping_send(trilogy_conn_t *conn);
 
@@ -625,6 +637,9 @@ int trilogy_discard(trilogy_conn_t *conn);
  *                    for writeability using `conn->sock`. Then call
  *                    trilogy_flush_writes.
  *   TRILOGY_SYSERR - A system error occurred, check errno.
+ *   TRILOGY_COMMANDS_OUT_OF_SYNC - The previous command's results have not all been
+ *                                  read (SERVER_MORE_RESULTS_EXISTS is set). Nothing
+ *                                  was sent.
  */
 int trilogy_stmt_prepare_send(trilogy_conn_t *conn, const char *stmt, size_t stmt_len);
 
@@ -682,6 +697,9 @@ int trilogy_stmt_prepare_recv(trilogy_conn_t *conn, trilogy_stmt_t *stmt_out);
  *                    for writeability using `conn->sock`. Then call
  *                    trilogy_flush_writes.
  *   TRILOGY_SYSERR - A system error occurred, check errno.
+ *   TRILOGY_COMMANDS_OUT_OF_SYNC - The previous command's results have not all been
+ *                                  read (SERVER_MORE_RESULTS_EXISTS is set). Nothing
+ *                                  was sent.
  */
 int trilogy_stmt_bind_data_send(trilogy_conn_t *conn, trilogy_stmt_t *stmt, uint16_t param_num, uint8_t *data,
                                 size_t data_len);
@@ -702,6 +720,9 @@ int trilogy_stmt_bind_data_send(trilogy_conn_t *conn, trilogy_stmt_t *stmt, uint
  *                    for writeability using `conn->sock`. Then call
  *                    trilogy_flush_writes.
  *   TRILOGY_SYSERR - A system error occurred, check errno.
+ *   TRILOGY_COMMANDS_OUT_OF_SYNC - The previous command's results have not all been
+ *                                  read (SERVER_MORE_RESULTS_EXISTS is set). Nothing
+ *                                  was sent.
  */
 int trilogy_stmt_execute_send(trilogy_conn_t *conn, trilogy_stmt_t *stmt, uint8_t flags, trilogy_binary_value_t *binds);
 
@@ -779,6 +800,9 @@ int trilogy_stmt_read_row(trilogy_conn_t *conn, trilogy_stmt_t *stmt, trilogy_co
  *                    for writeability using `conn->sock`. Then call
  *                    trilogy_flush_writes.
  *   TRILOGY_SYSERR - A system error occurred, check errno.
+ *   TRILOGY_COMMANDS_OUT_OF_SYNC - The previous command's results have not all been
+ *                                  read (SERVER_MORE_RESULTS_EXISTS is set). Nothing
+ *                                  was sent.
  */
 int trilogy_stmt_reset_send(trilogy_conn_t *conn, trilogy_stmt_t *stmt);
 
@@ -823,6 +847,9 @@ int trilogy_stmt_reset_recv(trilogy_conn_t *conn);
  *                    for writeability using `conn->sock`. Then call
  *                    trilogy_flush_writes.
  *   TRILOGY_SYSERR - A system error occurred, check errno.
+ *   TRILOGY_COMMANDS_OUT_OF_SYNC - The previous command's results have not all been
+ *                                  read (SERVER_MORE_RESULTS_EXISTS is set). Nothing
+ *                                  was sent.
  */
 int trilogy_stmt_close_send(trilogy_conn_t *conn, trilogy_stmt_t *stmt);
 

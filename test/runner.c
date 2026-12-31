@@ -50,6 +50,7 @@ const trilogy_sockopt_t *get_connopt(void) { return &connopt; }
     SUITE(client_stmt_reset_test)                                                                                      \
     SUITE(client_stmt_close_test)                                                                                      \
     SUITE(client_eof_packet_test)                                                                                      \
+    SUITE(client_out_of_sync_test)                                                                                     \
 
 #define XX(name) extern int name();
 ALL_SUITES(XX)

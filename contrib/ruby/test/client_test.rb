@@ -255,6 +255,33 @@ class ClientTest < TrilogyTest
     end
   end
 
+  def test_trilogy_query_while_results_are_pending
+    client = new_tcp_client(multi_statement: true)
+
+    assert_equal [[1]], client.query("SELECT 1; SELECT 2").to_a
+
+    err = assert_raises(Trilogy::QueryError) { client.query("SELECT 3") }
+    assert_includes err.message, "TRILOGY_COMMANDS_OUT_OF_SYNC"
+    assert_raises(Trilogy::QueryError) { client.ping }
+
+    # Nothing was sent, so the connection is still in sync.
+    assert_equal [[2]], client.next_result.to_a
+    assert_equal [[3]], client.query("SELECT 3").to_a
+  end
+
+  def test_trilogy_query_while_results_are_pending_after_sequence_id_wraps
+    client = new_tcp_client(multi_statement: true)
+
+    # 253 rows put the next result's first packet at sequence id 257 % 256 = 1,
+    # exactly where the reply to a new command starts.
+    rows = (1..253).map { |n| "SELECT #{n}" }.join(" UNION ALL ")
+    assert_equal 253, client.query("#{rows}; SELECT 'second'").count
+
+    assert_raises(Trilogy::QueryError) { client.query("SELECT 'third'") }
+    assert_equal [["second"]], client.next_result.to_a
+    assert_equal [["third"]], client.query("SELECT 'third'").to_a
+  end
+
   def test_trilogy_multiple_results_disabled
     client = new_tcp_client(multi_result: false)
     create_test_table(client)
