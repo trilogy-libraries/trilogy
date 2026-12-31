@@ -25,6 +25,8 @@ typedef struct {
     unsigned state : 3;
     unsigned fragment : 1;
     unsigned deferred_end_callback : 1;
+    unsigned continuation : 1;
+    unsigned out_of_band : 1;
 } trilogy_packet_parser_t;
 
 void trilogy_packet_parser_init(trilogy_packet_parser_t *parser, const trilogy_packet_parser_callbacks_t *callbacks);
