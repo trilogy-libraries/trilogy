@@ -841,6 +841,8 @@ int trilogy_change_db_send(trilogy_conn_t *conn, const char *name, size_t name_l
         return err;
     }
 
+    conn->packet_parser.sequence_number = builder.seq;
+
     return begin_write(conn);
 }
 
@@ -859,6 +861,8 @@ int trilogy_set_option_send(trilogy_conn_t *conn, const uint16_t option)
     if (err < 0) {
         return err;
     }
+
+    conn->packet_parser.sequence_number = builder.seq;
 
     return begin_write(conn);
 }
@@ -897,6 +901,8 @@ int trilogy_ping_send(trilogy_conn_t *conn)
     if (err < 0) {
         return err;
     }
+
+    conn->packet_parser.sequence_number = builder.seq;
 
     return begin_write(conn);
 }
@@ -1112,6 +1118,8 @@ int trilogy_close_send(trilogy_conn_t *conn)
         return rc;
     }
 
+    conn->packet_parser.sequence_number = builder.seq;
+
     return begin_write(conn);
 }
 
@@ -1167,6 +1175,8 @@ int trilogy_stmt_prepare_send(trilogy_conn_t *conn, const char *stmt, size_t stm
     if (err < 0) {
         return err;
     }
+
+    conn->packet_parser.sequence_number = builder.seq;
 
     return begin_write(conn);
 }
@@ -1265,6 +1275,8 @@ int trilogy_stmt_bind_data_send(trilogy_conn_t *conn, trilogy_stmt_t *stmt, uint
         return err;
     }
 
+    conn->packet_parser.sequence_number = builder.seq;
+
     return begin_write(conn);
 }
 
@@ -1304,6 +1316,8 @@ int trilogy_stmt_reset_send(trilogy_conn_t *conn, trilogy_stmt_t *stmt)
         return err;
     }
 
+    conn->packet_parser.sequence_number = builder.seq;
+
     return begin_write(conn);
 }
 
@@ -1322,6 +1336,8 @@ int trilogy_stmt_close_send(trilogy_conn_t *conn, trilogy_stmt_t *stmt)
     if (err < 0) {
         return err;
     }
+
+    conn->packet_parser.sequence_number = builder.seq;
 
     return begin_write(conn);
 }
